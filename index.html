@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>تطبيقي المدمج</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #app-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        
+        .loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+        
+        .loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loader-text {
+            color: white;
+            font-size: 18px;
+            text-align: center;
+        }
+        
+        .error-message {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            z-index: 10000;
+            max-width: 400px;
+            width: 90%;
+        }
+        
+        .error-message.show {
+            display: block;
+        }
+        
+        .retry-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-size: 16px;
+        }
+        
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .control-btn {
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: background 0.3s;
+        }
+        
+        .control-btn:hover {
+            background: rgba(0, 0, 0, 0.9);
+        }
+        
+        @media (max-width: 768px) {
+            .controls {
+                bottom: 10px;
+                right: 10px;
+            }
+            
+            .control-btn {
+                width: 35px;
+                height: 35px;
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- شاشة التحميل -->
+    <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <div class="loader-text">جاري تحميل التطبيق...</div>
+    </div>
+    
+    <!-- رسالة الخطأ -->
+    <div class="error-message" id="errorMessage">
+        <h3>⚠️ حدث خطأ في التحميل</h3>
+        <p>تعذر تحميل التطبيق. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.</p>
+        <button class="retry-btn" onclick="retryLoading()">إعادة المحاولة</button>
+    </div>
+    
+    <!-- الإطار الرئيسي -->
+    <div class="container">
+        <iframe 
+            id="app-frame"
+            src="https://script.google.com/macros/s/AKfycbxc_kFLk1LBUrU-KiFNZJ9Tx2IztzPnpc8YFO0BZ2VqDs45-04jvA4zIg4PdzkRdN2A/exec"
+            title="تطبيق Google Script المدمج"
+            allow="fullscreen"
+            allowfullscreen
+        ></iframe>
+    </div>
+    
+    <!-- أزرار التحكم -->
+    <div class="controls">
+        <button class="control-btn" onclick="reloadFrame()" title="إعادة تحميل">
+            ↻
+        </button>
+        <button class="control-btn" onclick="toggleFullscreen()" title="ملء الشاشة">
+            ⛶
+        </button>
+    </div>
+    
+    <script>
+        // عناصر DOM
+        const loader = document.getElementById('loader');
+        const errorMessage = document.getElementById('errorMessage');
+        const appFrame = document.getElementById('app-frame');
+        
+        // متغير لتتبع حالة التحميل
+        let isLoading = true;
+        let loadTimeout;
+        
+        // بدء مؤقت التحميل (10 ثواني كحد أقصى)
+        function startLoadTimer() {
+            loadTimeout = setTimeout(() => {
+                if (isLoading) {
+                    showError();
+                }
+            }, 10000); // 10 ثواني
+        }
+        
+        // إخفاء شاشة التحميل
+        function hideLoader() {
+            isLoading = false;
+            clearTimeout(loadTimeout);
+            setTimeout(() => {
+                loader.classList.add('hidden');
+            }, 500);
+        }
+        
+        // عرض رسالة الخطأ
+        function showError() {
+            isLoading = false;
+            loader.classList.add('hidden');
+            errorMessage.classList.add('show');
+        }
+        
+        // إخفاء رسالة الخطأ
+        function hideError() {
+            errorMessage.classList.remove('show');
+        }
+        
+        // إعادة المحاولة
+        function retryLoading() {
+            hideError();
+            isLoading = true;
+            loader.classList.remove('hidden');
+            startLoadTimer();
+            reloadFrame();
+        }
+        
+        // إعادة تحميل الإطار
+        function reloadFrame() {
+            appFrame.src = appFrame.src;
+            isLoading = true;
+            loader.classList.remove('hidden');
+            hideError();
+            startLoadTimer();
+        }
+        
+        // تفعيل وضع ملء الشاشة
+        function toggleFullscreen() {
+            const elem = document.documentElement;
+            
+            if (!document.fullscreenElement) {
+                if (elem.requestFullscreen) {
+                    elem.requestFullscreen();
+                } else if (elem.mozRequestFullScreen) { // Firefox
+                    elem.mozRequestFullScreen();
+                } else if (elem.webkitRequestFullscreen) { // Chrome, Safari, Opera
+                    elem.webkitRequestFullscreen();
+                } else if (elem.msRequestFullscreen) { // IE/Edge
+                    elem.msRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.mozCancelFullScreen) { // Firefox
+                    document.mozCancelFullScreen();
+                } else if (document.webkitExitFullscreen) { // Chrome, Safari, Opera
+                    document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) { // IE/Edge
+                    document.msExitFullscreen();
+                }
+            }
+        }
+        
+        // أحداث الإطار
+        appFrame.addEventListener('load', function() {
+            hideLoader();
+        });
+        
+        appFrame.addEventListener('error', function() {
+            showError();
+        });
+        
+        // أحداث لوحة المفاتيح
+        document.addEventListener('keydown', function(e) {
+            // F5 لإعادة التحميل
+            if (e.key === 'F5') {
+                e.preventDefault();
+                reloadFrame();
+            }
+            
+            // F11 لملء الشاشة
+            if (e.key === 'F11') {
+                e.preventDefault();
+                toggleFullscreen();
+            }
+            
+            // Esc للخروج من ملء الشاشة
+            if (e.key === 'Escape' && document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+        });
+        
+        // الكشف عن تغيير حجم النافذة
+        window.addEventListener('resize', function() {
+            // إعادة حساب أي عناصر إذا لزم الأمر
+        });
+        
+        // بدء التحميل
+        window.addEventListener('DOMContentLoaded', function() {
+            startLoadTimer();
+        });
+        
+        // إخفاء التحميل بعد وقت معين كاحتياط
+        setTimeout(hideLoader, 5000);
+    </script>
+</body>
+</html>
